@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>סימולטור גלים</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rubik:wght@400;700;900&display=swap');
+:root{
+  --bg:#060a08;--panel:#0a1410;--border:#1a3a28;
+  --green:#00ff88;--blue:#4db8ff;--orange:#ffaa33;
+  --text:#90eec0;--dim:#3d7a56;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+body{background:var(--bg);color:var(--text);font-family:'Rubik',sans-serif;
+  min-height:100vh;display:flex;flex-direction:column;align-items:center;
+  padding:14px;gap:11px;}
+h1{font-size:1.2rem;font-weight:900;letter-spacing:.18em;color:var(--green);
+  text-shadow:0 0 18px var(--green),0 0 40px #00ff8833;text-transform:uppercase;}
+.sub{font-family:'Share Tech Mono',monospace;font-size:.6rem;color:var(--dim);
+  letter-spacing:.22em;margin-top:-6px;}
+
+/* scope */
+.scope{width:100%;max-width:820px;background:#020c06;
+  border:2px solid var(--border);border-radius:10px;overflow:hidden;
+  position:relative;box-shadow:0 0 40px #00ff8818,inset 0 0 80px #000a;}
+.scope::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:5;
+  background:repeating-linear-gradient(0deg,transparent 0,transparent 3px,#0007 3px,#0007 4px);}
+canvas{display:block;width:100%;height:260px;}
+.legend{display:flex;gap:16px;justify-content:center;padding:6px 0;
+  background:#030e07;border-top:1px solid var(--border);}
+.li{display:flex;align-items:center;gap:5px;
+  font-family:'Share Tech Mono',monospace;font-size:.6rem;}
+.ll{width:20px;height:2px;border-radius:1px;}
+
+/* panels */
+.panels{width:100%;max-width:820px;display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:8px;
+  padding:11px 13px;display:flex;flex-direction:column;gap:9px;}
+.ph{font-family:'Share Tech Mono',monospace;font-size:.64rem;letter-spacing:.16em;
+  text-transform:uppercase;padding-bottom:6px;border-bottom:1px solid var(--border);}
+.ph.b{color:var(--blue);text-shadow:0 0 8px var(--blue);}
+.ph.o{color:var(--orange);text-shadow:0 0 8px var(--orange);}
+.row{display:flex;flex-direction:column;gap:5px;}
+.rh{display:flex;justify-content:space-between;}
+.lbl{font-size:.65rem;color:var(--dim);}
+.val{font-family:'Share Tech Mono',monospace;font-size:.68rem;}
+.val.b{color:var(--blue);}
+.val.o{color:var(--orange);}
+.val.g{color:var(--green);}
+
+/* ── CUSTOM SLIDER ── */
+.cslider{
+  position:relative;
+  width:100%;
+  height:36px;       /* tall touch target */
+  cursor:pointer;
+  user-select:none;
+  -webkit-user-select:none;
+  touch-action:none; /* prevent scroll interference */
+}
+.cslider .track{
+  position:absolute;
+  top:50%;transform:translateY(-50%);
+  left:0;right:0;height:6px;
+  border-radius:3px;
+  background:var(--border);
+  pointer-events:none;
+}
+.cslider .fill{
+  position:absolute;
+  top:0;left:0;height:100%;
+  border-radius:3px;
+  pointer-events:none;
+}
+.cslider .thumb{
+  position:absolute;
+  top:50%;
+  width:26px;height:26px;
+  border-radius:50%;
+  transform:translate(-50%,-50%);
+  pointer-events:none;
+  border:2px solid rgba(0,0,0,.4);
+  transition:box-shadow .1s;
+}
+.cslider.blue  .fill{background:var(--blue);}
+.cslider.blue  .thumb{background:var(--blue);  box-shadow:0 0 8px var(--blue);}
+.cslider.orange .fill{background:var(--orange);}
+.cslider.orange .thumb{background:var(--orange);box-shadow:0 0 8px var(--orange);}
+.cslider.green .fill{background:var(--green);}
+.cslider.green .thumb{background:var(--green); box-shadow:0 0 8px var(--green);}
+
+/* speed */
+.speedbar{width:100%;max-width:820px;background:var(--panel);
+  border:1px solid var(--border);border-radius:8px;
+  padding:8px 13px;display:flex;align-items:center;gap:10px;}
+.speedbar>span{font-family:'Share Tech Mono',monospace;font-size:.63rem;
+  color:var(--dim);white-space:nowrap;}
+
+/* status */
+.status{width:100%;max-width:820px;background:var(--panel);
+  border:1px solid var(--border);border-radius:8px;
+  padding:10px 15px;display:flex;align-items:center;
+  justify-content:space-between;flex-wrap:wrap;gap:8px;}
+.sl{display:flex;align-items:center;gap:8px;}
+.dot{width:11px;height:11px;border-radius:50%;flex-shrink:0;}
+.dot.on {background:var(--green); box-shadow:0 0 10px var(--green);animation:blink 1.8s ease-in-out infinite;}
+.dot.off{background:#444;}
+.dot.mid{background:var(--orange);box-shadow:0 0 10px var(--orange);animation:blink 1.2s ease-in-out infinite;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.4;}}
+.stxt{font-size:.75rem;font-weight:700;letter-spacing:.05em;}
+.stxt.on {color:var(--green);text-shadow:0 0 10px #00ff8866;}
+.stxt.off{color:#666;}
+.stxt.mid{color:var(--orange);}
+.sr{font-family:'Share Tech Mono',monospace;font-size:.65rem;color:var(--dim);}
+
+.hint{max-width:820px;width:100%;text-align:center;font-size:.63rem;
+  color:var(--dim);font-family:'Share Tech Mono',monospace;
+  letter-spacing:.06em;line-height:1.7;}
+</style>
+</head>
+<body>
+
+<h1>סימולטור גלים</h1>
+<p class="sub">WAVE INTERFERENCE · SUPERPOSITION</p>
+
+<div class="scope">
+  <canvas id="cv"></canvas>
+  <div class="legend">
+    <div class="li"><div class="ll" style="background:#4db8ff;box-shadow:0 0 4px #4db8ff"></div><span style="color:#4db8ff">גל 1</span></div>
+    <div class="li"><div class="ll" style="background:#ffaa33;box-shadow:0 0 4px #ffaa33"></div><span style="color:#ffaa33">גל 2</span></div>
+    <div class="li"><div class="ll" style="background:#00ff88;box-shadow:0 0 5px #00ff88;height:3px"></div><span style="color:#00ff88">גל מורכב</span></div>
+  </div>
+</div>
+
+<div class="panels">
+  <div class="panel">
+    <div class="ph b">◈ גל 1</div>
+    <div class="row">
+      <div class="rh"><span class="lbl">תדר (Hz)</span><span class="val b" id="vf1">1.0</span></div>
+      <div class="cslider blue" data-min="0.5" data-max="4" data-val="1" data-key="f1" data-fmt="freq" id="sf1">
+        <div class="track"><div class="fill"></div></div><div class="thumb"></div>
+      </div>
+    </div>
+    <div class="row">
+      <div class="rh"><span class="lbl">משרעת</span><span class="val b" id="va1">1.00</span></div>
+      <div class="cslider blue" data-min="0" data-max="1" data-val="1" data-key="a1" data-fmt="amp" id="sa1">
+        <div class="track"><div class="fill"></div></div><div class="thumb"></div>
+      </div>
+    </div>
+    <div class="row">
+      <div class="rh"><span class="lbl">פאזה (°)</span><span class="val b" id="vp1">0°</span></div>
+      <div class="cslider blue" data-min="0" data-max="360" data-val="0" data-key="p1" data-fmt="deg" id="sp1">
+        <div class="track"><div class="fill"></div></div><div class="thumb"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="ph o">◈ גל 2</div>
+    <div class="row">
+      <div class="rh"><span class="lbl">תדר (Hz)</span><span class="val o" id="vf2">1.0</span></div>
+      <div class="cslider orange" data-min="0.5" data-max="4" data-val="1" data-key="f2" data-fmt="freq" id="sf2">
+        <div class="track"><div class="fill"></div></div><div class="thumb"></div>
+      </div>
+    </div>
+    <div class="row">
+      <div class="rh"><span class="lbl">משרעת</span><span class="val o" id="va2">1.00</span></div>
+      <div class="cslider orange" data-min="0" data-max="1" data-val="1" data-key="a2" data-fmt="amp" id="sa2">
+        <div class="track"><div class="fill"></div></div><div class="thumb"></div>
+      </div>
+    </div>
+    <div class="row">
+      <div class="rh"><span class="lbl">פאזה (°)</span><span class="val o" id="vp2">0°</span></div>
+      <div class="cslider orange" data-min="0" data-max="360" data-val="0" data-key="p2" data-fmt="deg" id="sp2">
+        <div class="track"><div class="fill"></div></div><div class="thumb"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="speedbar">
+  <span>⏩ מהירות</span>
+  <div class="cslider green" style="flex:1;" data-min="0.02" data-max="0.8" data-val="0.12" data-key="speed" data-fmt="speed" id="sspd">
+    <div class="track"><div class="fill"></div></div><div class="thumb"></div>
+  </div>
+  <span class="val g" id="vspd">×1.0</span>
+</div>
+
+<div class="status">
+  <div class="sl">
+    <div class="dot on" id="dot"></div>
+    <span class="stxt on" id="stxt">✦ הגברה מלאה — Constructive</span>
+  </div>
+  <span class="sr" id="sright">הפרש פאזה: 0°</span>
+</div>
+
+<p class="hint">
+  פאזה 180° + תדר ומשרעת זהים → ביטול מוחלט 🎧 &nbsp;|&nbsp; תדרים שונים → גלי ביטים
+</p>
+
+<script>
+// ── state ─────────────────────────────────────────────────────
+const S = { f1:1, a1:1, p1:0, f2:1, a2:1, p2:0 };
+let speed = 0.12, t = 0;
+
+// ── canvas ────────────────────────────────────────────────────
+const cv  = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+function resize(){
+  const r = cv.getBoundingClientRect();
+  cv.width  = r.width  * devicePixelRatio;
+  cv.height = r.height * devicePixelRatio;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// ── wave drawing ──────────────────────────────────────────────
+function grid(w,h){
+  ctx.strokeStyle='#153020'; ctx.lineWidth=.8;
+  ctx.beginPath(); ctx.moveTo(0,h/2); ctx.lineTo(w,h/2); ctx.stroke();
+  ctx.strokeStyle='#0d2218';
+  for(let i=1;i<10;i++){const x=w*i/10;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();}
+  for(let i=1;i<6;i++){const y=h*i/6;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
+}
+
+function sine(w,h,f,a,ph,color,glow,lw){
+  const R=(h*.38)/2, cy=h/2;
+  ctx.save();
+  ctx.shadowBlur=10; ctx.shadowColor=glow;
+  ctx.strokeStyle=color; ctx.lineWidth=lw;
+  ctx.beginPath();
+  for(let px=0;px<=w;px++){
+    const y=a*Math.sin(2*Math.PI*f*(px/w)-t*speed*f+ph);
+    px===0?ctx.moveTo(px,cy-y*R):ctx.lineTo(px,cy-y*R);
+  }
+  ctx.stroke(); ctx.restore();
+}
+
+function sumWave(w,h,isC,isD){
+  const R=(h*.38)/2, cy=h/2;
+  ctx.save();
+  // fill
+  ctx.beginPath();
+  for(let px=0;px<=w;px++){
+    const x=px/w;
+    const y=S.a1*Math.sin(2*Math.PI*S.f1*x-t*speed*S.f1+S.p1)
+           +S.a2*Math.sin(2*Math.PI*S.f2*x-t*speed*S.f2+S.p2);
+    px===0?ctx.moveTo(px,cy-y*R):ctx.lineTo(px,cy-y*R);
+  }
+  ctx.lineTo(w,cy);ctx.lineTo(0,cy);ctx.closePath();
+  const g=ctx.createLinearGradient(0,cy-R*2,0,cy+R*2);
+  if(isC){g.addColorStop(0,'#00ff8855');g.addColorStop(.5,'#00ff8812');g.addColorStop(1,'#00ff8855');}
+  else   {g.addColorStop(0,'#00ff8820');g.addColorStop(.5,'#00ff8806');g.addColorStop(1,'#00ff8820');}
+  ctx.fillStyle=g; ctx.fill();
+  // outer halo
+  if(isC){
+    ctx.shadowBlur=50;ctx.shadowColor='#00ff8855';
+    ctx.strokeStyle='#00ff8828';ctx.lineWidth=10;
+    ctx.beginPath();
+    for(let px=0;px<=w;px++){
+      const x=px/w;
+      const y=S.a1*Math.sin(2*Math.PI*S.f1*x-t*speed*S.f1+S.p1)
+             +S.a2*Math.sin(2*Math.PI*S.f2*x-t*speed*S.f2+S.p2);
+      px===0?ctx.moveTo(px,cy-y*R):ctx.lineTo(px,cy-y*R);
+    }
+    ctx.stroke();
+  }
+  // main line
+  ctx.shadowBlur=isC?30:12; ctx.shadowColor=isC?'#00ffaa':'#00ff88';
+  ctx.strokeStyle='#00ff88'; ctx.lineWidth=isC?3.5:2.2;
+  ctx.beginPath();
+  for(let px=0;px<=w;px++){
+    const x=px/w;
+    const y=S.a1*Math.sin(2*Math.PI*S.f1*x-t*speed*S.f1+S.p1)
+           +S.a2*Math.sin(2*Math.PI*S.f2*x-t*speed*S.f2+S.p2);
+    px===0?ctx.moveTo(px,cy-y*R):ctx.lineTo(px,cy-y*R);
+  }
+  ctx.stroke();
+  // label
+  ctx.shadowBlur=0;
+  const fs=Math.round(13*devicePixelRatio);
+  ctx.font=`bold ${fs}px Rubik`;ctx.textAlign='center';
+  if(isC){ctx.fillStyle='#00ff88bb';ctx.fillText('✦ גל כפול — הגברה מלאה',w/2,h*.1);}
+  if(isD){ctx.fillStyle='#ffffff44';ctx.fillText('✧ ביטול מוחלט — הגל נעלם',w/2,h*.1);}
+  ctx.restore();
+}
+
+function updateStatus(){
+  const diff=((S.p2-S.p1)%(2*Math.PI)+2*Math.PI)%(2*Math.PI);
+  const deg=Math.round(diff*180/Math.PI);
+  const fm=Math.abs(S.f1-S.f2)<.15;
+  const hasA=S.a1>.05&&S.a2>.05;
+  document.getElementById('sright').textContent='הפרש פאזה: '+deg+'°';
+  const dot=document.getElementById('dot'),txt=document.getElementById('stxt');
+  if(!hasA){dot.className='dot off';txt.className='stxt off';txt.textContent='— גל אחד מושתק';return {c:false,d:false};}
+  if(!fm)  {dot.className='dot mid';txt.className='stxt mid';txt.textContent='◈ גלי ביטים — Beat Waves';return {c:false,d:false};}
+  if(deg<=25||deg>=335){dot.className='dot on';txt.className='stxt on';txt.textContent='✦ הגברה מלאה — Constructive';return {c:true,d:false};}
+  if(deg>=155&&deg<=205){dot.className='dot off';txt.className='stxt off';txt.textContent='✧ ביטול מוחלט — Destructive';return {c:false,d:true};}
+  dot.className='dot mid';txt.className='stxt mid';txt.textContent='◈ הגברה חלקית — Partial';
+  return {c:false,d:false};
+}
+
+function frame(){
+  t++;
+  const w=cv.width,h=cv.height;
+  ctx.clearRect(0,0,w,h);
+  grid(w,h);
+  const {c,d}=updateStatus();
+  ctx.globalAlpha=.45;
+  sine(w,h,S.f1,S.a1,S.p1,'#4db8ff','#2288cc',1.5);
+  sine(w,h,S.f2,S.a2,S.p2,'#ffaa33','#cc7722',1.5);
+  ctx.globalAlpha=1;
+  sumWave(w,h,c,d);
+  requestAnimationFrame(frame);
+}
+frame();
+
+// ── CUSTOM SLIDERS with pointer events ───────────────────────
+const displayIds = {
+  f1:'vf1', a1:'va1', p1:'vp1',
+  f2:'vf2', a2:'va2', p2:'vp2',
+  speed:'vspd'
+};
+
+function fmt(val, type){
+  if(type==='freq')  return val.toFixed(1);
+  if(type==='amp')   return val.toFixed(2);
+  if(type==='deg')   return Math.round(val)+'°';
+  if(type==='speed') return '×'+(val/0.12).toFixed(1);
+  return val;
+}
+
+function applyVal(key, val){
+  if(key==='f1') S.f1=val;
+  else if(key==='a1') S.a1=val;
+  else if(key==='p1') S.p1=val*Math.PI/180;
+  else if(key==='f2') S.f2=val;
+  else if(key==='a2') S.a2=val;
+  else if(key==='p2') S.p2=val*Math.PI/180;
+  else if(key==='speed') speed=val;
+}
+
+function initSlider(el){
+  const min   = parseFloat(el.dataset.min);
+  const max   = parseFloat(el.dataset.max);
+  const key   = el.dataset.key;
+  const fmtType = el.dataset.fmt;
+  const fill  = el.querySelector('.fill');
+  const thumb = el.querySelector('.thumb');
+  const dispId = displayIds[key];
+  let curVal  = parseFloat(el.dataset.val);
+
+  function setVal(v){
+    curVal = Math.min(max, Math.max(min, v));
+    const pct = (curVal-min)/(max-min)*100;
+    fill.style.width  = pct+'%';
+    thumb.style.left  = pct+'%';
+    applyVal(key, curVal);
+    if(dispId) document.getElementById(dispId).textContent = fmt(curVal, fmtType);
+  }
+
+  function posToVal(clientX){
+    const rect = el.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    return min + ratio*(max-min);
+  }
+
+  // pointer events — works on mouse AND touch
+  el.addEventListener('pointerdown', e=>{
+    el.setPointerCapture(e.pointerId);
+    setVal(posToVal(e.clientX));
+    e.preventDefault();
+  });
+  el.addEventListener('pointermove', e=>{
+    if(e.buttons===0 && e.pointerType==='mouse') return; // mouse not pressed
+    if(!el.hasPointerCapture(e.pointerId)) return;
+    setVal(posToVal(e.clientX));
+    e.preventDefault();
+  });
+
+  setVal(curVal); // init
+}
+
+document.querySelectorAll('.cslider').forEach(initSlider);
+</script>
+</body>
+</html>
